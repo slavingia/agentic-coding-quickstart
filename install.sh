@@ -160,6 +160,26 @@ warn()  { printf '%s%s%s\n' "$YEL" "$*" "$R" >&2; }
 ok()    { printf '%s%s%s\n' "$GRN" "$*" "$R"; }
 die()   { printf '%serror:%s %s\n' "$RED" "$R" "$*" >&2; exit 1; }
 
+# link_safebox TARGET — also link the launcher as `safebox`, the name the docs teach
+# (ADR-0084). `acq` keeps working, so this never stops an install: a `safebox` that
+# belongs to something else is left alone, and a release from before the name
+# existed is not linked. CMD is the name the closing messages print.
+CMD=acq
+link_safebox() {
+  if [ "$DRY_RUN" -eq 0 ] && ! grep -q '^export ACQ_PROG$' "$1" 2>/dev/null; then
+    return 0
+  fi
+  if [ -e "$BIN_DIR/safebox" ] || [ -L "$BIN_DIR/safebox" ]; then
+    if [ "$(readlink "$BIN_DIR/safebox" 2>/dev/null)" != "$1" ]; then
+      warn "  $BIN_DIR/safebox belongs to something else, so it was left alone. Use 'acq' instead."
+      return 0
+    fi
+  fi
+  run ln -sf "$1" "$BIN_DIR/safebox"
+  ok "  linked $BIN_DIR/safebox -> $1"
+  CMD=safebox
+}
+
 # In dry-run, show what would run; otherwise run it. Child stdin is detached so
 # a child never consumes the `curl | sh` script pipe (fd 0).
 run() {
@@ -456,6 +476,7 @@ install_via_npm() {
   run npm install -g "$spec"
   if [ "$DRY_RUN" -eq 0 ] && command -v acq >/dev/null 2>&1; then
     ok "  acq is installed via npm ($(command -v acq))."
+    [ ! -L "$(npm prefix -g 2>/dev/null)/bin/safebox" ] || CMD=safebox
   elif [ "$DRY_RUN" -eq 0 ]; then
     NEED_PATH_HELP=1
     npm_bin="$(npm prefix -g 2>/dev/null)"
@@ -654,6 +675,7 @@ install_via_clone() {
   fi
   run ln -sf "$acq_target" "$BIN_DIR/acq"
   ok "  linked $BIN_DIR/acq -> $acq_target"
+  link_safebox "$acq_target"
 
   # --- PATH handling — never modified without consent ---
   path_line="export PATH=\"$BIN_DIR:\$PATH\""
@@ -664,7 +686,7 @@ install_via_clone() {
     NEED_PATH_HELP=1
     rc_file="$(rc_file_for_shell)"
     step "Your PATH does not include $BIN_DIR"
-    info "  To type 'acq' from anywhere, that directory needs to be on your PATH."
+    info "  To type 'acq' or 'safebox' from anywhere, that directory needs to be on your PATH."
     if confirm "  Add it to $rc_file for you?"; then
       if [ "$DRY_RUN" -eq 1 ]; then
         printf '  [dry-run] append to %s: %s\n' "$rc_file" "$path_line"
@@ -1422,17 +1444,17 @@ fi
 step "Done"
 if [ "$NEED_PATH_HELP" -eq 1 ]; then
   if [ "$METHOD" = "clone" ]; then
-    info "Once $BIN_DIR is on your PATH, try:  ${B}acq version${R}"
-    info "Or run it directly right now:        ${B}$BIN_DIR/acq version${R}"
+    info "Once $BIN_DIR is on your PATH, try:  ${B}$CMD version${R}"
+    info "Or run it directly right now:        ${B}$BIN_DIR/$CMD version${R}"
   elif [ "$METHOD" = "npm" ]; then
-    info "Once npm's global bin dir is on your PATH, try:  ${B}acq version${R}"
+    info "Once npm's global bin dir is on your PATH, try:  ${B}$CMD version${R}"
   else
-    info "Once Homebrew's bin dir is on your PATH, try:  ${B}acq version${R}"
+    info "Once Homebrew's bin dir is on your PATH, try:  ${B}$CMD version${R}"
   fi
 else
-  info "Try it now:  ${B}acq version${R}"
+  info "Try it now:  ${B}$CMD version${R}"
 fi
-info "Next, start a sandbox:  ${B}acq run opencode /path/to/your/project${R}"
+info "Next, start a sandbox:  ${B}$CMD run opencode /path/to/your/project${R}"
 
 )
 acq_channel="${ACQ_INSTALL_CHANNEL-bash}"

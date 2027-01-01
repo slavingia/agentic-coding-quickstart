@@ -691,6 +691,11 @@ function Install-AcqZip {
                     Copy-Item -LiteralPath $src -Destination $dst -Recurse
                 }
             }
+            # safebox.cmd is acq.cmd under the name the docs teach (ADR-0084): the
+            # same file, plus one line saying which name was typed.
+            $acqCmd = [IO.File]::ReadAllText((Join-Path $InstallDir "acq.cmd"))
+            $namedCmd = ([regex]'(?m)^setlocal(\r?)$').Replace($acqCmd, ('setlocal$1' + "`n" + 'set "ACQ_PROG=safebox"$1'), 1)
+            [IO.File]::WriteAllText((Join-Path $InstallDir "safebox.cmd"), $namedCmd, [Text.Encoding]::ASCII)
         }
     }
     finally {
@@ -803,8 +808,8 @@ Install-ProviderValidatorRuntime
 Ensure-Path
 
 Write-Step "Done"
-Write-Host "Try it now: acq version"
-Write-Host "Next, start a sandbox: acq run opencode C:\path\to\your\project"
+Write-Host "Try it now: safebox version"
+Write-Host "Next, start a sandbox: safebox run opencode C:\path\to\your\project"
 
 }
 $ErrorActionPreference = "Stop"

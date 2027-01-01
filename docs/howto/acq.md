@@ -21,6 +21,11 @@ review_cycle: "quarterly"
 
 # acq How-To Guide
 
+> **Safebox is the name; `safebox` is the command.** `acq`, used throughout this guide, is
+> the same command under its original name. Every `acq …` example works as `safebox …`,
+> and both will keep working. See
+> [ADR-0084](../adr/0084-safebox-command-name.md).
+
 > The [README](../../README.md) is the quickstart — the fast path to a running
 > sandbox. This guide is the deeper how-to for `acq`, the entry point. It
 > provides a pluggable-backend architecture supporting two backends — **msb**
